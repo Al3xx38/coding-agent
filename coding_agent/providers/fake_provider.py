@@ -1,9 +1,10 @@
-from dataclasses import dataclass, field
-from typing import Any, Literal
-from coding_agent.providers.base import ToolSpec, ToolCall, StreamEvent, LLMResponse, ToolResult
+import copy
 from collections import deque
 from collections.abc import Callable
-import copy
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+from coding_agent.providers.base import LLMResponse, StreamEvent, ToolCall, ToolResult, ToolSpec
 
 
 @dataclass
