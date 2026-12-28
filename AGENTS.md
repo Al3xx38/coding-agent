@@ -96,8 +96,8 @@ Always verify these when designing or reviewing Member A's code:
 
 Work through these steps in order. Do not skip tests.
 
-- [ ] **Step 1 — Repo & Tooling Setup**: `pyproject.toml` (Python 3.12+, dependencies, `ruff`, `pytest`), package skeleton (`coding_agent/`), `.gitignore` (never commit `.env` or keys), GitHub Actions CI (Windows + Linux).
-- [ ] **Step 2 — Config & Provider Contracts**: implement `config.py` and `providers/base.py` (`ToolSpec`, `ToolCall`, `LLMResponse`, `StreamEvent`, `LLMProvider`), plus minimal stubs/protocols for B & C (`Tool`, `ToolResult`, `Prepared`, `Approver`) as defined in `PLAN.md` §5.
+- [x] **Step 1 — Repo & Tooling Setup**: `pyproject.toml` (Python 3.12+, dependencies, `ruff`, `pytest`), package skeleton (`coding_agent/`), `.gitignore` (never commit `.env` or keys), GitHub Actions CI (Windows + Linux).
+- [x] **Step 2 — Config & Provider Contracts**: implement `config.py` and `providers/base.py` (`ToolSpec`, `ToolCall`, `LLMResponse`, `StreamEvent`, `LLMProvider`), plus minimal stubs/protocols for B & C (`Tool`, `ToolResult`, `Prepared`, `Approver`) as defined in `PLAN.md` §5.
 - [ ] **Step 3 — `FakeProvider`**: implement `providers/fake_provider.py` supporting scripted steps (text, valid/invalid tool calls, `stop_reason`, exceptions, `KeyboardInterrupt`) and recording every outgoing request.
 - [ ] **Step 4 — Conversation History**: implement `conversation.py` (append-only storage, block-list user messages, `check()` invariants) and `tests/test_conversation.py`.
 - [ ] **Step 5 — System Prompt & Tool Schema Helpers**: implement `prompts.py` (static OS/shell-aware prompt) and Pydantic-to-JSON-Schema helper for `ToolSpec` + unit tests.
