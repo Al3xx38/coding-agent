@@ -5,12 +5,11 @@ build-backend = "hatchling.build"
 [project]
 name = "coding-agent"
 version = "0.1.0"
-description = "Interactive terminal coding agent powered by Gemini API and Ollama"
+description = "Interactive terminal coding agent powered by Gemini API"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "google-genai>=1.0.0",
-    "ollama>=0.4.0",
     "pydantic>=2.0.0",
     "rich>=13.0.0",
     "prompt-toolkit>=3.0.0",
@@ -35,6 +34,7 @@ addopts = "-q"
 [tool.ruff]
 target-version = "py312"
 line-length = 100
+exclude=["docs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
