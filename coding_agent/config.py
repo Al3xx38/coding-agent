@@ -14,10 +14,9 @@ class Config:
     def __post_init__(self) -> None:
         if self.max_tool_calls < 1:
             raise ValueError("max_tool_calls must be >= 1")
-        if self.max_model_calls <1:
+        if self.max_model_calls < 1:
             raise ValueError("max_model_calls must be >= 1")
-        if self.cmd_timeout <1:
+        if self.cmd_timeout < 1:
             raise ValueError("cmd timeout must be >= 1")
         if self.cmd_timeout > self.cmd_timeout_max:
             raise ValueError("cmd_timeout_max must be > cmd_timeout")
-
