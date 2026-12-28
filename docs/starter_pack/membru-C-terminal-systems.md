@@ -49,7 +49,7 @@ proc = subprocess.Popen(
     command, shell=True, cwd=root,          # exact șirul aprobat
     stdin=subprocess.DEVNULL,               # fără input: comenzile interactive nu se blochează
     stdout=PIPE, stderr=PIPE,               # bytes, decodați la final
-    env=safe_env(),                         # mediul curent, fără ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN
+    env=safe_env(),                         # mediul curent, fără GEMINI_API_KEY / GOOGLE_API_KEY
     creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if windows else 0,
     start_new_session=not windows,
 )

@@ -1,6 +1,6 @@
 # CodingAgent — Plan de proiect
 
-> Echipă: 3 studenți · Limbaj: Python 3.12+ · Model: Claude prin API (implicit `claude-opus-5-5`) sau model local prin Ollama
+> Echipă: 3 studenți · Limbaj: Python 3.12+ · Model: Gemini prin API (implicit `gemini-2.5-pro`)
 
 Acest document conține doar planul general. Detaliile tehnice ale fiecărui membru sunt în documentele separate:
 - [Membrul A — AI Engineer](membru-A-ai-engineer.md)
@@ -58,7 +58,7 @@ Câteva formulări din enunț se pot citi în mai multe feluri. Planul foloseșt
 | „afișează la final modificările aplicate” (R13) | Fișierele modificate/create cu +/− linii, apoi diff-ul complet al cererii (cele lungi se scurtează; `/diff` le arată întregi). | — |
 | „afișează la final rezultatul comenzilor” (R13) | Pentru fiecare comandă: comanda, codul de ieșire, durata, timeout da/nu și ultimele linii din stdout și stderr. | Output-ul complet al fiecărei comenzi, în sumar. |
 | „un director ales la pornire” (R2) | `--workdir <cale>` (implicit directorul curent), afișat la pornire. | Directorul se cere interactiv la pornire. |
-| „local sau prin API” (R3) | Ambele variante: Claude prin API și un model local prin Ollama, alese cu `--provider`. | Una singură ajunge (Ollama devine opțional). |
+| „local sau prin API” (R3) | Acces prin API (Gemini, SDK `google-genai`), configurabil prin `--model`. | Se poate adăuga ulterior un al doilea provider peste aceeași interfață `LLMProvider`. |
 
 ---
 
@@ -68,9 +68,8 @@ Câteva formulări din enunț se pot citi în mai multe feluri. Planul foloseșt
 |---|---|---|
 | Limbaj | **Python 3.12+** | `subprocess`, `pathlib`, `difflib` incluse; `Path.is_junction()` (3.12) pentru junction-urile din Windows |
 | Dependențe | `uv` + `pyproject.toml` + `uv.lock` (sau pip + venv cu versiuni fixate) | Aceleași versiuni la toți și în CI |
-| Model prin API | **Claude** prin SDK-ul oficial `anthropic`, model implicit `claude-opus-5-5` (configurabil cu `--model`) | Tool calling nativ, scheme stricte, streaming |
-| Model local | **Ollama** (pachetul Python `ollama`) cu un model care suportă tool calling | Gratuit în dezvoltare; acoperă varianta „local” din enunț |
-| Bucla agentului | Scrisă de noi, peste Messages API (fără Tool Runner-ul din SDK, Agent SDK sau Managed Agents) | Bucla este chiar obiectul proiectului |
+| Model prin API | **Gemini** prin SDK-ul oficial `google-genai`, model implicit `gemini-2.5-pro` (configurabil cu `--model`) | Tool calling nativ, JSON Schema, streaming, gândire integrată |
+| Bucla agentului | Scrisă de noi, peste `generate_content_stream` (fără automatic function calling din SDK sau `client.chats`) | Bucla este chiar obiectul proiectului |
 | Terminal | `rich` + `prompt_toolkit` | Diff-uri și aprobări lizibile |
 | Validare | `pydantic` v2 cu `extra="forbid"` | Erori clare, trimise înapoi modelului |
 | Teste | `pytest` + `FakeProvider` (model scriptat) + `FakeApprover` (răspunsuri y/n scriptate) | Testarea buclei fără costuri de API |
@@ -82,22 +81,19 @@ Câteva formulări din enunț se pot citi în mai multe feluri. Planul foloseșt
 
 **Pornire:**
 ```bash
-coding-agent --workdir ./proiect-demo --provider claude --model claude-opus-5-5 --effort medium --max-tool-calls 25 --cmd-timeout 60
-coding-agent --workdir ./proiect-demo --provider ollama --model <model-local> --num-ctx 16384
+coding-agent --workdir ./proiect-demo --model gemini-2.5-pro --effort medium --max-tool-calls 25 --cmd-timeout 60
 ```
 
 | Opțiune | Implicit | Rol |
 |---|---|---|
 | `--workdir` | directorul curent | directorul proiectului (R2) |
-| `--provider` | `claude` | `claude` sau `ollama` (R3) |
-| `--model` | `claude-opus-5-5` (la Ollama: obligatoriu) | modelul, fixat pentru toată sesiunea |
-| `--effort` | `medium` | cât gândește Claude: `low`, `medium`, `high`, `xhigh`, `max` |
+| `--model` | `gemini-2.5-pro` | modelul Gemini, fixat pentru toată sesiunea (R3) |
+| `--effort` | `medium` | cât gândește Gemini (`thinking_config`): `low`, `medium`, `high` |
 | `--max-tool-calls` | 25 | apeluri de instrumente pe cerere (R12) |
 | `--max-model-calls` | 50 | apeluri către model pe cerere (plasă de siguranță, R12) |
 | `--cmd-timeout` / `--cmd-timeout-max` | 60 s / 300 s | timeout-ul implicit / maxim al comenzilor (R11) |
-| `--num-ctx` | 16384 | fereastra de context la Ollama |
 
-Autentificarea la Claude: `ant auth login` sau `ANTHROPIC_API_KEY` (detalii la [A](membru-A-ai-engineer.md#1-autentificare-claude)).
+Autentificarea la Gemini: `GEMINI_API_KEY` (din Google AI Studio, unde se pot revendica și creditele lunare din planul Google AI Pro; detalii la [A](membru-A-ai-engineer.md#1-autentificare-gemini)).
 
 ---
 
@@ -105,13 +101,13 @@ Autentificarea la Claude: `ant auth login` sau `ANTHROPIC_API_KEY` (detalii la [
 
 ```
 coding_agent/
-├── cli.py              # argumente, validarea --workdir, alegerea providerului, pornirea REPL      (C)
+├── cli.py              # argumente, validarea --workdir, inițializarea providerului Gemini, pornirea REPL (C)
 ├── repl.py             # bucla de input, Ctrl+C la prompt, comenzi /help /exit /clear /history /diff (C)
 ├── agent.py            # bucla agentului: model → apeluri → rezultate → model; limite; întreruperi  (A)
 ├── conversation.py     # istoricul (append-only) + verificarea invarianților                     (A)
 ├── prompts.py          # promptul de sistem, construit o singură dată la pornire                 (A)
 ├── config.py           # limite și opțiuni                                                        (A)
-├── providers/          # base.py, anthropic_provider.py, ollama_provider.py, fake_provider.py     (A)
+├── providers/          # base.py, gemini_provider.py, fake_provider.py                            (A)
 ├── tools/
 │   ├── base.py         # Tool, Prepared, ToolResult, registry                                     (B)
 │   ├── list_files.py, read_file.py, apply_patch.py                                                (B)
@@ -163,7 +159,7 @@ class ToolSpec:                      # definiție neutră; fiecare provider o tr
 
 @dataclass
 class ToolCall:
-    id: str                          # la Ollama se generează local
+    id: str                          # generat local dacă API-ul nu furnizează id
     name: str
     arguments: dict | str            # brut, încă nevalidat (poate fi chiar JSON invalid)
 
@@ -219,7 +215,7 @@ class Approver(Protocol):
 |---|---|---|---|
 | Nume | eu | _de completat_ | _de completat_ |
 | Rol | **AI Engineer** | **Security & Tools Engineer** | **Terminal & Systems Engineer** |
-| Pe scurt | tot ce ține de model: promptul, definițiile instrumentelor văzute de model, validarea apelurilor, bucla agentului, istoricul, limitele, Claude și Ollama, evaluarea cu modele reale | instrumentele de fișiere, sandbox-ul, diff-urile și sumarul final | CLI, REPL, terminal, aprobări, rularea comenzilor, Ctrl+C |
+| Pe scurt | tot ce ține de model: promptul, definițiile instrumentelor văzute de model, validarea apelurilor, bucla agentului, istoricul, limitele, integrarea Gemini API, evaluarea cu modele reale | instrumentele de fișiere, sandbox-ul, diff-urile și sumarul final | CLI, REPL, terminal, aprobări, rularea comenzilor, Ctrl+C |
 | Module | `agent.py`, `conversation.py`, `prompts.py`, `providers/*`, `config.py` | `tools/base.py`, `list_files`, `read_file`, `apply_patch`, `sandbox.py`, `summary.py` | `cli.py`, `repl.py`, `ui.py`, `approval.py`, `run_command.py` |
 | Detalii tehnice | [membru-A-ai-engineer.md](membru-A-ai-engineer.md) | [membru-B-security-tools.md](membru-B-security-tools.md) | [membru-C-terminal-systems.md](membru-C-terminal-systems.md) |
 
@@ -233,11 +229,11 @@ class Approver(Protocol):
 |---|---|---|
 | R1 | C | demo 1 |
 | R2 | C + B | `test_sandbox`, demo 1 |
-| R3 | A | `test_providers`, demo 1 + 8 |
+| R3 | A | `test_providers`, demo 1 |
 | R4 | A | `test_conversation`, demo 5 |
 | R5 | A + C | `test_agent_loop` (întrerupere în fiecare stare), demo 5 |
 | R6 | B (+ C pentru `run_command`) | `test_list_read`, `test_apply_patch`, `test_run_command`, demo 1 |
-| R7 | A + B | `test_agent_loop` (argumente invalide, erori, refuzuri), demo 2, 3, 6, 8 |
+| R7 | A + B | `test_agent_loop` (argumente invalide, erori, refuzuri), demo 2, 3, 6 |
 | R8 | C | `test_run_command` (exit ≠ 0, stderr), demo 4 |
 | R9 | B | `test_sandbox`, `test_list_read`, demo 2 |
 | R10 | C | `test_agent_loop` (`FakeApprover`), demo 1, 3 |
@@ -251,11 +247,11 @@ class Approver(Protocol):
 
 | Săpt. | Obiectiv | A | B | C |
 |---|---|---|---|---|
-| 1 | Setup + interfețe + **alegerea numelui** + **interpretările confirmate** (toți) | repo, CI, `LLMProvider`, `FakeProvider`; primul apel Claude; test cu 1–2 modele Ollama | tipurile din `tools/base.py`, registry, schelet sandbox | REPL minimal, `--workdir`, schelet `ui.py` |
+| 1 | Setup + interfețe + **alegerea numelui** + **interpretările confirmate** (toți) | repo, CI, `LLMProvider`, `FakeProvider`; primul apel Gemini | tipurile din `tools/base.py`, registry, schelet sandbox | REPL minimal, `--workdir`, schelet `ui.py` |
 | 2 | Prima versiune a modulelor | bucla cu `FakeProvider`, istoricul, promptul de sistem | `list_files`, `read_file`, sandbox + teste | `ui.py`, `approval.py`, `run_command` |
-| 3 | Integrare: **MVP cap-coadă cu Claude** | Claude real (thinking, cache, `stop_reason`) | `apply_patch` + diff | timeout + kill de procese, aprobări |
+| 3 | Integrare: **MVP cap-coadă cu Gemini** | Gemini real (thinking, cache, `finish_reason`) | `apply_patch` + diff | timeout + kill de procese, aprobări |
 | 4 | Robustețe | Ctrl+C în toate stările, limitele, refuzuri | cazuri limită patch / symlink, sumarul | Ctrl+C în comenzi și aprobări, comenzi `/...` |
-| 5 | Al doilea model + testare end-to-end | Ollama complet; evaluare cu modele reale, ajustarea promptului | teste de securitate pe Windows și Linux | scenarii demo |
+| 5 | Evaluare + testare end-to-end | evaluare cu modele Gemini reale, ajustarea promptului și descrierilor | teste de securitate pe Windows și Linux | scenarii demo |
 | 6 | Predare + **README și prezentare (toți)** | raport: arhitectură, integrarea cu modelele | raport: securitate, limitări | script de demo |
 
 ---
@@ -266,7 +262,7 @@ class Approver(Protocol):
 - Un branch per funcționalitate (`feat/sandbox`, `feat/agent-loop`, ...), PR cu review de la cel puțin un coleg.
 - CI (GitHub Actions): `pytest` + `ruff` la fiecare PR, pe Windows și pe Linux; testele nu apelează API-uri reale.
 - Sync scurt de 2 ori pe săptămână; task-urile în GitHub Issues / Projects.
-- Cheile API nu se pun niciodată în repo (`.env` în `.gitignore`); de preferat `ant auth login`.
+- Cheile API nu se pun niciodată în repo (`.env` în `.gitignore`); se folosește variabila de mediu `GEMINI_API_KEY`.
 
 ---
 
@@ -274,7 +270,7 @@ class Approver(Protocol):
 
 - **Unitare:** fiecare membru testează modulele lui (lista de cazuri e în documentul fiecăruia).
 - **Bucla agentului:** cu `FakeProvider` + `FakeApprover`, fără costuri de API (A).
-- **End-to-end manual:** cu Claude și cu Ollama, pe `tests/fixtures/demo_project` (un mini-proiect cu un test care pică).
+- **End-to-end manual:** cu Gemini API, pe `tests/fixtures/demo_project` (un mini-proiect cu un test care pică).
 - **Platforme:** Windows și Linux, în CI.
 
 ---
@@ -288,7 +284,6 @@ class Approver(Protocol):
 5. Ctrl+C la mijlocul unei cereri (în streaming și în timpul unei comenzi), apoi „continuă” → conversația merge mai departe.
 6. Patch ambiguu (`old_text` care apare de două ori) → eroare explicativă, modelul reîncearcă cu mai mult context.
 7. Atingerea limitei de apeluri (ex. `--max-tool-calls 3`) → rezumat final fără alte apeluri.
-8. Scenariul 1 cu modelul local (Ollama), inclusiv un apel cu argumente invalide → eroarea de validare ajunge la model.
 
 ---
 
@@ -296,20 +291,19 @@ class Approver(Protocol):
 
 | Risc | Impact | Măsură | Responsabil |
 |---|---|---|---|
-| Istoricul modificat din greșeală → cereri respinse de Claude (400) | mare | istoric append-only, verificarea invarianților, test dedicat | A |
+| Istoricul modificat din greșeală → cereri respinse de Gemini (400, `thought_signature` lipsă) | mare | istoric append-only, verificarea invarianților, test dedicat | A |
 | Comenzile aprobate nu sunt izolate (pot atinge fișiere din afara proiectului) | mediu | aprobare explicită pentru fiecare comandă; documentat ca limitare | C |
 | Prompt injection: un fișier sau un output conține instrucțiuni pentru model | mediu | nicio editare sau comandă fără aprobare; promptul tratează conținutul ca date | A |
 | Comanda sau diff-ul afișat ascunde ceva (secvențe ANSI, caractere invizibile) | mediu | caracterele de control se afișează escapate | C |
 | Cheia API ajunge în output-ul unei comenzi | mediu | variabilele de autentificare scoase din mediul comenzilor | C |
-| Modelele locale greșesc formatul tool-urilor | mediu | validare pydantic + erori clare trimise înapoi | A |
-| Context mic la Ollama → modelul „uită” conversația | mediu | `num_ctx` explicit + avertisment | A |
+| Modelul greșește formatul tool-urilor | mediu | validare pydantic + erori clare trimise înapoi | A |
 | Ctrl+C întârziat sau propagat greșit pe Windows | mediu | așteptări în pași scurți, stream în thread separat | A + C |
 | Comenzi interactive care așteaptă input | mediu | stdin închis + timeout + promptul de sistem | C |
 | CRLF / encoding pe Windows strică fișierele | mediu | normalizare la potrivire, păstrare la scriere | B |
-| Refuz al modelului | scăzut | fallback pe server + mesaj clar | A |
+| Refuz al modelului (`SAFETY` / `PROHIBITED_CONTENT`) | scăzut | mesaj clar, fără adăugare în istoric | A |
 | Symlink-uri / hard link-uri / TOCTOU | scăzut | teste cu junction-uri; limitări documentate | B |
 | Procese care se detașează supraviețuiesc kill-ului | scăzut | documentat ca limitare | C |
-| Costuri API în dezvoltare | scăzut | `FakeProvider` în teste, Ollama în dezvoltare, cache la Claude | A |
+| Costuri API în dezvoltare | scăzut | `FakeProvider` în teste, credite lunare Google AI Pro + implicit caching la Gemini | A |
 
 ---
 
@@ -324,7 +318,7 @@ Doar după Definition of Done: salvarea sesiunilor și `/resume`; jurnal JSONL a
 - [ ] Numele final ales și folosit peste tot (repo, pachet, comandă, documentație).
 - [ ] Interpretările din secțiunea 2 confirmate cu profesorul (sau planul actualizat).
 - [ ] R1–R13 implementate, fiecare cu dovada din matricea din secțiunea 7.
-- [ ] Funcționează cu Claude (API) și cu un model local (Ollama).
+- [ ] Funcționează cu Gemini (API).
 - [ ] Toate testele trec în CI pe Windows și Linux.
 - [ ] Nicio cale (inclusiv prin symlink sau junction) nu permite citire/listare/editare în afara proiectului.
 - [ ] Nicio editare sau comandă nu rulează fără aprobare, iar ce se afișează la aprobare e exact ce se execută.
