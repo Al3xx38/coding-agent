@@ -21,6 +21,7 @@ Follow these rules strictly in every conversation:
 - **Source of truth**:
   - Overall plan & shared interfaces: `docs/starter_pack/PLAN.md`
   - Your detailed spec: `docs/starter_pack/membru-A-ai-engineer.md`
+  - Progress & module docs: `docs/Alex/progress.md`
   - Teammates' specs (for integration only): `docs/starter_pack/membru-B-security-tools.md`, `docs/starter_pack/membru-C-terminal-systems.md`
 
 ---
@@ -98,8 +99,8 @@ Work through these steps in order. Do not skip tests.
 
 - [x] **Step 1 — Repo & Tooling Setup**: `pyproject.toml` (Python 3.12+, dependencies, `ruff`, `pytest`), package skeleton (`coding_agent/`), `.gitignore` (never commit `.env` or keys), GitHub Actions CI (Windows + Linux).
 - [x] **Step 2 — Config & Provider Contracts**: implement `config.py` and `providers/base.py` (`ToolSpec`, `ToolCall`, `LLMResponse`, `StreamEvent`, `LLMProvider`), plus minimal stubs/protocols for B & C (`Tool`, `ToolResult`, `Prepared`, `Approver`) as defined in `PLAN.md` §5.
-- [ ] **Step 3 — `FakeProvider`**: implement `providers/fake_provider.py` supporting scripted steps (text, valid/invalid tool calls, `stop_reason`, exceptions, `KeyboardInterrupt`) and recording every outgoing request.
-- [ ] **Step 4 — Conversation History**: implement `conversation.py` (append-only storage, block-list user messages, `check()` invariants) and `tests/test_conversation.py`.
+- [x] **Step 3 — `FakeProvider`**: implement `providers/fake_provider.py` supporting scripted steps (text, valid/invalid tool calls, `stop_reason`, exceptions, `KeyboardInterrupt`) and recording every outgoing request.
+- [x] **Step 4 — Conversation History**: implement `conversation.py` (append-only storage, block-list user messages, `check()` invariants) and `tests/test_conversation.py`.
 - [ ] **Step 5 — System Prompt & Tool Schema Helpers**: implement `prompts.py` (static OS/shell-aware prompt) and Pydantic-to-JSON-Schema helper for `ToolSpec` + unit tests.
 - [ ] **Step 6 — Agent Loop (Core + Limits)**: implement `agent.py` (model → display → validate → prepare → approve → execute → record → single tool-result message; `--max-tool-calls` & `--max-model-calls`) and `tests/test_agent_loop.py` (including the **append-only prefix test**).
 - [ ] **Step 7 — `Ctrl+C` Interruption & Recovery**: add thread+queue streaming consumption, safe cleanup, `interrupted` tool results, and user-message coalescing on resume; test every state with `_thread.interrupt_main()`.
